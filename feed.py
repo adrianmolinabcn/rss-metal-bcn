@@ -12,6 +12,9 @@ URL = "https://www.webmetalextremo.com/conciertos/ciudad/barcelona"
 SALIDA = "metal-barcelona.xml"
 EVENTO = re.compile(r"/conciertos/([a-z0-9-]+)-(\d{4}-\d{2}-\d{2})/?$")
 
+# Trozos de fecha ("19", "MAR", "2027") que no deben usarse como título
+FECHA = re.compile(r"(?i)^(\d+|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic| )+$")
+
 
 class Enlaces(HTMLParser):
     """Recoge los enlaces a conciertos y los textos que contienen."""
@@ -54,10 +57,9 @@ def extraer(html):
 
 def titulo(url, textos):
     limpios = [" ".join(t.split()) for t in textos]
+    limpios = [t for t in limpios if t and not FECHA.match(t)]
     if limpios:
-        mejor = max(limpios, key=len)
-        if len(mejor) > 3:
-            return mejor
+        return max(limpios, key=len)
     return EVENTO.search(url).group(1).replace("-", " ").title()
 
 
