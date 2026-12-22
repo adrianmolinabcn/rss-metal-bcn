@@ -82,15 +82,18 @@ def recoger():
 
 def cartel(url):
     """Devuelve la URL del cartel del concierto, o None si no existe."""
-    imagen = CARTELES + url.rstrip("/").rsplit("/", 1)[-1] + ".jpg"
-    peticion = urllib.request.Request(
-        imagen, method="HEAD", headers={"User-Agent": "rss-personal/1.0"}
-    )
-    try:
-        with urllib.request.urlopen(peticion, timeout=15):
-            return imagen
-    except OSError:
-        return None
+    base = CARTELES + url.rstrip("/").rsplit("/", 1)[-1]
+    for extension in ("jpg", "png", "jpeg", "webp"):
+        imagen = f"{base}.{extension}"
+        peticion = urllib.request.Request(
+            imagen, method="HEAD", headers={"User-Agent": "rss-personal/1.0"}
+        )
+        try:
+            with urllib.request.urlopen(peticion, timeout=15):
+                return imagen
+        except OSError:
+            continue
+    return None
 
 
 def rss(eventos, hoy, buscar_cartel=lambda url: None):
