@@ -16,6 +16,10 @@ EVENTO = re.compile(r"/conciertos/([a-z0-9-]+)-(\d{4}-\d{2}-\d{2})/?$")
 # Trozos de fecha ("19", "MAR", "2027") que no deben usarse como título
 FECHA = re.compile(r"(?i)^(\d+|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic| )+$")
 
+OG_IMAGE = re.compile(
+    r'<meta[^>]+property="og:image"[^>]+content="(' + re.escape(CARTELES) + r'[^"]+)"'
+)
+
 
 class Enlaces(HTMLParser):
     """Recoge los enlaces a conciertos y los textos que contienen."""
@@ -83,7 +87,7 @@ def recoger():
 def cartel(url):
     """Devuelve la URL del cartel del concierto, o None si no existe."""
     base = CARTELES + url.rstrip("/").rsplit("/", 1)[-1]
-    for extension in ("jpg", "png", "jpeg", "webp"):
+    for extension in ("jpg", "png", "jpeg", "webp", "avif"):
         imagen = f"{base}.{extension}"
         peticion = urllib.request.Request(
             imagen, method="HEAD", headers={"User-Agent": "rss-personal/1.0"}
@@ -93,7 +97,17 @@ def cartel(url):
                 return imagen
         except OSError:
             continue
-    return None
+    return cartel_de_la_pagina(url)
+
+
+def cartel_de_la_pagina(url):
+    """Si el nombre no sigue el patrón, lee la etiqueta og:image del concierto."""
+    try:
+        html = leer(url)
+    except OSError:
+        return None
+    encontrado = OG_IMAGE.search(html)
+    return encontrado.group(1) if encontrado else None
 
 
 def rss(eventos, hoy, buscar_cartel=lambda url: None):
