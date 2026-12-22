@@ -10,6 +10,7 @@ from xml.sax.saxutils import escape
 
 URL = "https://www.webmetalextremo.com/conciertos/ciudad/barcelona"
 SALIDA = "metal-barcelona.xml"
+CARTELES = "https://r2-media.webmetalextremo.workers.dev/concerts/"
 EVENTO = re.compile(r"/conciertos/([a-z0-9-]+)-(\d{4}-\d{2}-\d{2})/?$")
 
 # Trozos de fecha ("19", "MAR", "2027") que no deben usarse como título
@@ -79,17 +80,35 @@ def recoger():
     return eventos
 
 
-def rss(eventos, hoy):
+def cartel(url):
+    """Devuelve la URL del cartel del concierto, o None si no existe."""
+    imagen = CARTELES + url.rstrip("/").rsplit("/", 1)[-1] + ".jpg"
+    peticion = urllib.request.Request(
+        imagen, method="HEAD", headers={"User-Agent": "rss-personal/1.0"}
+    )
+    try:
+        with urllib.request.urlopen(peticion, timeout=15):
+            return imagen
+    except OSError:
+        return None
+
+
+def rss(eventos, hoy, buscar_cartel=lambda url: None):
     items = []
     for url in sorted(eventos, key=lambda u: (EVENTO.search(u).group(2), u)):
         fecha = date.fromisoformat(EVENTO.search(url).group(2))
         if fecha < hoy:
             continue
         texto = escape(f"{fecha:%d/%m/%Y} · {titulo(url, eventos[url])}")
+        imagen = buscar_cartel(url)
+        detalle = texto
+        if imagen:
+            # HTML escapado dentro de <description>
+            detalle = escape(f'<p><img src="{imagen}" alt="Cartel"/></p>') + texto
         items.append(
             f"<item><title>{texto}</title><link>{escape(url)}</link>"
             f'<guid isPermaLink="true">{escape(url)}</guid>'
-            f"<description>{texto}</description></item>"
+            f"<description>{detalle}</description></item>"
         )
     cuerpo = "\n".join(items)
     return len(items), (
@@ -101,7 +120,7 @@ def rss(eventos, hoy):
 
 
 if __name__ == "__main__":
-    total, xml = rss(recoger(), date.today())
+    total, xml = rss(recoger(), date.today(), cartel)
     if total == 0:
         sys.exit("No se ha encontrado ningún concierto; no se sobrescribe el XML.")
     with open(SALIDA, "w", encoding="utf-8") as archivo:
